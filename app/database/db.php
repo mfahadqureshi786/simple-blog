@@ -27,18 +27,17 @@ function deleteRecord($table, $conditions) {
     if (empty($conditions)) {
         return false;
     }
-    try {
-        $sql = "DELETE FROM $table WHERE ";
-        $index = 0;
-        foreach ($conditions as $key => $value) {
-            if ($index == 0) {
-                $sql .= "$key = ?";
-            } else {
-                $sql .= " AND $key = ?";
-            }
-            $index++;
+    $sql = "DELETE FROM $table WHERE ";
+    $index = 0;
+    foreach ($conditions as $key => $value) {
+        if ($index == 0) {
+            $sql .= "$key = ?";
+        } else {
+            $sql .= " AND $key = ?";
         }
-
+        $index++;
+    }
+    try {
         $stmt = $conn->prepare($sql);
         if (!$stmt) {
             throw new Exception("Error preparing statement: {$conn->error}");
@@ -49,69 +48,85 @@ function deleteRecord($table, $conditions) {
         $stmt->execute();
 
         $isDeleted = $stmt->affected_rows > 0;
-        $stmt->close();
 
         return $isDeleted;
     } catch (Exception $e) {
         die("Error: " . $e->getMessage());
+    } finally {
+        if (isset($stmt) && $stmt !== false) {
+            $stmt->close();
+        }
     }
 }
 
 function update($table, $data, $id){
     global $conn;
     $sql = "";
-
-    $sql = "UPDATE $table set";
-    $index = 0;
-    foreach ($data as $key => $value) {
-        if ($index == 0) {
-            $sql .= " $key = ? ";
-        } else {
-            $sql .= ", $key = ? ";
+   
+        $sql = "UPDATE $table set";
+        $index = 0;
+        foreach ($data as $key => $value) {
+            if ($index == 0) {
+                $sql .= " $key = ? ";
+            } else {
+                $sql .= ", $key = ? ";
+            }
+            $index++;
         }
-        $index++;
-    }
-    $sql .= " WHERE id = $id";
-    $stmt = $conn->prepare($sql);
-    $dataValues = array_values($data);
-    $stmt->bind_param(str_repeat('s', count($data)), ...$dataValues);
+        $sql .= " WHERE id = $id";
+        try {
+            $stmt = $conn->prepare($sql);
+            if (!$stmt) {
+                throw new Exception("Error preparing statement: {$conn->error}");
+            }
+            $dataValues = array_values($data);
+            $stmt->bind_param(str_repeat('s', count($data)), ...$dataValues);
 
-    if (!$stmt) {
-        die("Error preparing statement: {$conn->error}");
+            $stmt->execute();
+            $isUpdated = $stmt->affected_rows > 0;
+            return $isUpdated;
+    } catch (Exception $e){
+        die("Error: " . $e->getMessage());
+    } finally {
+        if (isset($stmt) && $stmt !== false) {
+            $stmt->close();
+        }
     }
-    $stmt->execute();
-    $isUpdated = $stmt->affected_rows > 0;
-
-    return $isUpdated;
 }
 
 function create($table, $data)
 {
     global $conn;
     $sql = "";
-
-    $sql = "INSERT into $table set";
-    $index = 0;
-    foreach ($data as $key => $value) {
-        if ($index == 0) {
-            $sql .= " $key = ? ";
-        } else {
-            $sql .= ", $key = ? ";
+    try {
+        $sql = "INSERT into $table set";
+        $index = 0;
+        foreach ($data as $key => $value) {
+            if ($index == 0) {
+                $sql .= " $key = ? ";
+            } else {
+                $sql .= ", $key = ? ";
+            }
+            $index++;
         }
-        $index++;
+
+        $stmt = $conn->prepare($sql);
+        if (!$stmt) {
+            throw new Exception("Error preparing statement: {$conn->error}");
+        }
+        $dataValues = array_values($data);
+        $stmt->bind_param(str_repeat('s', count($data)), ...$dataValues);
+        $stmt->execute();
+        $id = $stmt->insert_id;
+
+        return $id;
+    } catch (Exception $e){
+        die("Error: " . $e->getMessage());
+    } finally {
+        if (isset($stmt) && $stmt !== false) {
+            $stmt->close();
+        }
     }
-
-    $stmt = $conn->prepare($sql);
-    $dataValues = array_values($data);
-    $stmt->bind_param(str_repeat('s', count($data)), ...$dataValues);
-
-    if (!$stmt) {
-        die("Error preparing statement: " . $conn->error);
-    }
-    $stmt->execute();
-    $id = $stmt->insert_id;
-
-    return $id;
 }
 
 
@@ -120,7 +135,7 @@ function select_all($table, $conditions)
 
     global $conn;
     $sql = "";
-
+    
     if (empty($conditions)) {
         $sql = "SELECT * FROM " . $table;
     } else {
@@ -134,19 +149,27 @@ function select_all($table, $conditions)
             $index++;
         }
     }
-    $stmt = $conn->prepare($sql);
-    if (!$stmt) {
-        die("Error preparing statement: {$conn->error}");
-    }
-    $conditionValues = array_values($conditions);
-    if (!empty($conditions)) {
-        $stmt->bind_param(str_repeat('s', count($conditions)), ...$conditionValues);
-    }
-    $stmt->execute();
-    $result = $stmt->get_result();
-    $users = $result->fetch_all(MYSQLI_ASSOC);
+    try {
+        $stmt = $conn->prepare($sql);
+        if (!$stmt) {
+            throw new Exception("Error preparing statement: {$conn->error}");
+        }
+        $conditionValues = array_values($conditions);
+        if (!empty($conditions)) {
+            $stmt->bind_param(str_repeat('s', count($conditions)), ...$conditionValues);
+        }
+        $stmt->execute();
+        $result = $stmt->get_result();
+        $users = $result->fetch_all(MYSQLI_ASSOC);
 
-    return $users;
+        return $users;
+    } catch (Exception $e){
+        die("Error: " . $e->getMessage());
+    } finally {
+        if (isset($stmt) && $stmt !== false) {
+            $stmt->close();
+        }
+    }
 }
 
 function select_one($table, $conditions)
@@ -169,19 +192,28 @@ function select_one($table, $conditions)
         }
         $sql .= " LIMIT 1";
     }
-    $stmt = $conn->prepare($sql);
-    $conditionValues = array_values($conditions);
-    if (!empty($conditions)) {
-        $stmt->bind_param(str_repeat('s', count($conditions)), ...$conditionValues);
-    }
-    if (!$stmt) {
-        die("Error preparing statement: " . $conn->error);
-    }
-    $stmt->execute();
-    $result = $stmt->get_result();
-    $user = $result->fetch_assoc();
+    try {
+        $stmt = $conn->prepare($sql);
+        if (!$stmt) {
+            throw new Exception("Error preparing statement: {$conn->error}");
+        }
+        $conditionValues = array_values($conditions);
+        if (!empty($conditions)) {
+            $stmt->bind_param(str_repeat('s', count($conditions)), ...$conditionValues);
+        }
 
-    return $user;
+        $stmt->execute();
+        $result = $stmt->get_result();
+        $user = $result->fetch_assoc();
+
+        return $user;
+    } catch (Exception $e){
+        die("Error: " . $e->getMessage());
+    } finally {
+        if (isset($stmt) && $stmt !== false) {
+            $stmt->close();
+        }
+    }
 }
 
 
@@ -190,19 +222,25 @@ function getAllPublishedPosts() : array {
     $sql = "SELECT p.*, u.username FROM post AS p 
             JOIN user AS u ON p.user_id = u.id 
             WHERE p.published = ?";
-            
-    $stmt = $conn->prepare($sql);
-    if (!$stmt) {
-        die("Error preparing statement: " . $conn->error);
+    try {        
+        $stmt = $conn->prepare($sql);
+        if (!$stmt) {
+            throw new Exception("Error preparing statement: {$conn->error}");
+        }
+        $published = 1;
+        $stmt->bind_param('i', $published);
+        $stmt->execute();
+        $result = $stmt->get_result();
+        $records = $result->fetch_all(MYSQLI_ASSOC);
+
+        return $records;
+    } catch (Exception $e){
+        die("Error: " . $e->getMessage());
+    } finally {
+        if (isset($stmt) && $stmt !== false) {
+            $stmt->close();
+        }
     }
-    $published = 1;
-    $stmt->bind_param('i', $published);
-    $stmt->execute();
-    $result = $stmt->get_result();
-    $records = $result->fetch_all(MYSQLI_ASSOC);
-    $stmt->close();
-    
-    return $records;
 }
 
 function searchPublishedPosts($searchTerm) : array {
@@ -210,20 +248,26 @@ function searchPublishedPosts($searchTerm) : array {
     $sql = "SELECT p.*, u.username FROM post AS p 
             JOIN user AS u ON p.user_id = u.id 
             WHERE p.published = ? AND (p.title LIKE ? OR p.body LIKE ?)";
-            
-    $stmt = $conn->prepare($sql);
-    if (!$stmt) {
-        die("Error preparing statement: {$conn->error}");
+    try {         
+        $stmt = $conn->prepare($sql);
+        if (!$stmt) {
+            throw new Exception("Error preparing statement: {$conn->error}");
+        }
+        $published = 1;
+        $likeSearchTerm = "%" . $searchTerm . "%";
+        $stmt->bind_param('iss', $published, $likeSearchTerm, $likeSearchTerm);
+        $stmt->execute();
+        $result = $stmt->get_result();
+        $records = $result->fetch_all(MYSQLI_ASSOC);
+
+        return $records;
+    } catch (Exception $e){
+        die("Error: " . $e->getMessage());
+    } finally {
+        if (isset($stmt) && $stmt !== false) {
+            $stmt->close();
+        }
     }
-    $published = 1;
-    $likeSearchTerm = "%" . $searchTerm . "%";
-    $stmt->bind_param('iss', $published, $likeSearchTerm, $likeSearchTerm);
-    $stmt->execute();
-    $result = $stmt->get_result();
-    $records = $result->fetch_all(MYSQLI_ASSOC);
-    $stmt->close();
-    
-    return $records;
 }
 
 function dd($data)
