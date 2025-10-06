@@ -1,0 +1,84 @@
+* {
+    box-sizing: border-box;
+}
+
+body {
+    padding: 0px;
+    margin: 0px;
+    height: 100%;
+    background-color: rgb(225, 245, 225);
+}
+
+header {
+    height: 66px;
+    background-color: aqua;
+}
+
+header * {
+    color: white;
+}
+
+h1 {
+    margin: 0px;
+}
+
+header .logo {
+    float: left;
+    height: inherit;
+    /* extra styling  */
+    padding: 15px;
+}
+
+header ul {
+    float: right;
+    /* extra styling  */
+    margin: 0px;
+    padding: 0px;
+    list-style: none;
+}
+
+header ul li {
+    float: left;
+    position: relative;
+    text-decoration: none;
+    height: 100%;
+    /* To clear space between this and next ul */
+
+}
+
+header ul li ul {
+    position: absolute;
+    margin: 0px;
+    top: 66px;
+    right: 0px;
+    width: 180px;
+    display: none;
+    z-index: 99999;
+    background-color: aqua;
+    transition: all 0.3s;
+
+}
+
+header ul li:last-child:hover>ul {
+    display: block;
+    transition: all 0.3s;
+}
+
+header ul li ul li {
+    width: 100%;
+}
+
+header ul li ul li:hover {
+    background-color: rgb(12, 240, 240);
+}
+
+header ul li a {
+    display: block;
+    padding: 21px;
+    font-size: 1.1em;
+    text-decoration: none;
+}
+
+.menu-toggle {
+    display: none;
+}
